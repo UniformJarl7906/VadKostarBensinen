@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>VadKostarBensinen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102444">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#102444;--glass:rgba(16,36,68,.72);--line:rgba(160,200,240,.22);--tx:#e8f1fb;--mu:#9fb6d3;--ac:#96beeb}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#0b1a33}
+.bar{position:fixed;left:12px;right:12px;z-index:500;background:var(--glass);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--line);border-radius:18px}
+#top{top:calc(env(safe-area-inset-top,0px) + 10px);padding:6px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#top button{flex:none;border:0;background:none;color:var(--mu);font:inherit;font-weight:600;padding:8px 13px;border-radius:12px}
+#top button.on{background:rgba(150,190,235,.22);color:var(--tx)}
+#bot{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding:12px 14px;display:flex;align-items:center;gap:12px}
+#legend{flex:1;min-width:0}
+#grad{height:6px;border-radius:3px;background:linear-gradient(90deg,#3fd68a,#f2d14b,#ff5d5d);margin:6px 0 4px}
+.row{display:flex;justify-content:space-between;color:var(--mu);font-size:13px}
+#cheap{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#loc{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(150,190,235,.12);display:grid;place-items:center}
+#loc:focus-visible,#top button:focus-visible{outline:2px solid var(--ac)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#14294c;color:var(--tx);border:1px solid var(--line)}
+.leaflet-popup-content{margin:12px 14px;min-width:190px}
+.pp b{display:block;font-size:16px}.pp small{color:var(--mu)}
+.pp table{width:100%;margin-top:8px;border-collapse:collapse}.pp td{padding:3px 0}.pp td:last-child{text-align:right;font-weight:600}
+.pp tr.sel td{color:var(--ac)}.pp a{color:var(--ac)}
+.leaflet-control-attribution{background:rgba(16,36,68,.6)!important;color:var(--mu)!important;font-size:10px}.leaflet-control-attribution a{color:var(--ac)!important}
+.leaflet-control-zoom{display:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<nav id="top" class="bar" aria-label="Bränsle"></nav>
+<div id="bot" class="bar">
+  <div id="legend"><div id="cheap">Laddar priser…</div><div id="grad"></div><div class="row"><span id="lo"></span><span id="upd"></span><span id="hi"></span></div></div>
+  <button id="loc" aria-label="Visa min position"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8f1fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const FUELS=[["p95","95"],["di","Diesel"],["p98","98"],["e85","E85"],["hvo","HVO100"],["gas","Fordonsgas"]];
+let fuel="p95",data=[],layer;
+try{fuel=localStorage.getItem("vkb-fuel")||fuel}catch(e){}
+const map=L.map("map",{zoomControl:false,preferCanvas:true,maxBounds:[[54.5,9],[70,26]],minZoom:4}).setView([62,16],5);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap © CARTO · Priser: <a href='https://bensinpriser.nu'>bensinpriser.nu</a>"}).addTo(map);
+const kr=v=>v==null?"–":v.toFixed(2).replace(".",",")+" kr";
+const unit=f=>f==="gas"?"/kg":"/l";
+const top=document.getElementById("top");
+FUELS.forEach(([k,n])=>{const b=document.createElement("button");b.textContent=n;b.dataset.k=k;b.onclick=()=>{fuel=k;try{localStorage.setItem("vkb-fuel",k)}catch(e){}draw()};top.append(b)});
+function col(t){const s=[[63,214,138],[242,209,75],[255,93,93]];const i=t<.5?0:1,u=t<.5?t*2:(t-.5)*2;return"rgb("+s[i].map((c,j)=>Math.round(c+(s[i+1][j]-c)*u)).join(",")+")"}
+function popup(s){return`<div class="pp"><b>${s.n||"Mack"}</b><small>${s.d}${s.k?", "+s.k:""}</small><table>${FUELS.map(([k,n])=>s[k]==null?"":`<tr class="${k===fuel?"sel":""}"><td>${n}</td><td>${kr(s[k])}${unit(k)}</td></tr>`).join("")}</table><small><a href="${s.l||"https://bensinpriser.nu"}" target="_blank" rel="noopener">Rapportera pris</a></small></div>`}
+function draw(){
+  top.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===fuel));
+  if(layer)map.removeLayer(layer);
+  const st=data.filter(s=>s[fuel]!=null);
+  const ps=st.map(s=>s[fuel]).sort((a,b)=>a-b);
+  const lo=ps[Math.floor(ps.length*.05)]||0,hi=ps[Math.floor(ps.length*.95)]||1;
+  layer=L.layerGroup(st.map(s=>L.circleMarker([s.a,s.o],{radius:6,weight:1.5,color:"#0b1a33",fillColor:col(Math.min(1,Math.max(0,(s[fuel]-lo)/((hi-lo)||1)))),fillOpacity:.95}).bindPopup(()=>popup(s)))).addTo(map);
+  document.getElementById("lo").textContent=kr(lo);document.getElementById("hi").textContent=kr(hi);
+  cheapest();
+}
+function cheapest(){
+  const b=map.getBounds(),st=data.filter(s=>s[fuel]!=null&&b.contains([s.a,s.o]));
+  const el=document.getElementById("cheap");
+  if(!st.length){el.textContent=data.length?"Inga priser här. Zooma ut.":"Inga priser ännu. Kör prisroboten på GitHub.";return}
+  const c=st.reduce((m,s)=>s[fuel]<m[fuel]?s:m);
+  el.textContent=`Billigast här: ${kr(c[fuel])} · ${c.n||"Mack"}, ${c.k||c.d}`;
+}
+map.on("moveend",cheapest);
+document.getElementById("loc").onclick=()=>map.locate({setView:true,maxZoom:12});
+map.on("locationfound",e=>L.circleMarker(e.latlng,{radius:8,color:"#fff",weight:3,fillColor:"#3b8cff",fillOpacity:1}).addTo(map));
+fetch("data.json?"+Date.now()).then(r=>r.json()).then(j=>{data=j.s||[];if(j.t)document.getElementById("upd").textContent="Uppdaterad "+new Date(j.t).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});draw()}).catch(()=>{document.getElementById("cheap").textContent="Kunde inte läsa data.json."});
+</script>
+</body>
+</html>

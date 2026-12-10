@@ -1,0 +1,19 @@
+name: Hämta bränslepriser
+on:
+  schedule: [{ cron: "15 */3 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hämta från bensinpriser.nu
+        run: |
+          curl -sf -A "VadKostarBensinen (GitHub Pages)" https://bensinpriser.nu/karta/data -o raw.json
+          jq -c --arg t "$(date -u +%Y-%m-%dT%H:%MZ)" '{t:$t, s:[.[] | select(.lat!=null and .lng!=null) | {a:.lat,o:.lng,n:(.company//""),d:(.address//""),k:(.commune//""),l:.link,p95:.price95,p98:.price98,di:.priceDiesel,hvo:.priceBiodiesel,e85:.priceEtanol,gas:.priceFordonsgas}]}' raw.json > data.json
+          rm raw.json
+      - name: Spara
+        run: |
+          git config user.name "prisrobot"; git config user.email "prisrobot@users.noreply.github.com"
+          git add data.json; git diff --cached --quiet || git commit -m "Nya priser"; git push
