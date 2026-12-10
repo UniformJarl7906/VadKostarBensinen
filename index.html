@@ -51,12 +51,12 @@ const map=L.map("map",{zoomControl:false,preferCanvas:true,maxBounds:[[54.5,9],[
 L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap © CARTO · Priser: <a href='https://bensinpriser.nu'>bensinpriser.nu</a>"}).addTo(map);
 const kr=v=>v==null?"–":v.toFixed(2).replace(".",",")+" kr";
 const unit=f=>f==="gas"?"/kg":"/l";
-const top=document.getElementById("top");
-FUELS.forEach(([k,n])=>{const b=document.createElement("button");b.textContent=n;b.dataset.k=k;b.onclick=()=>{fuel=k;try{localStorage.setItem("vkb-fuel",k)}catch(e){}draw()};top.append(b)});
+const topBar=document.getElementById("top");
+FUELS.forEach(([k,n])=>{const b=document.createElement("button");b.textContent=n;b.dataset.k=k;b.onclick=()=>{fuel=k;try{localStorage.setItem("vkb-fuel",k)}catch(e){}draw()};topBar.append(b)});
 function col(t){const s=[[63,214,138],[242,209,75],[255,93,93]];const i=t<.5?0:1,u=t<.5?t*2:(t-.5)*2;return"rgb("+s[i].map((c,j)=>Math.round(c+(s[i+1][j]-c)*u)).join(",")+")"}
 function popup(s){return`<div class="pp"><b>${s.n||"Mack"}</b><small>${s.d}${s.k?", "+s.k:""}</small><table>${FUELS.map(([k,n])=>s[k]==null?"":`<tr class="${k===fuel?"sel":""}"><td>${n}</td><td>${kr(s[k])}${unit(k)}</td></tr>`).join("")}</table><small><a href="${s.l||"https://bensinpriser.nu"}" target="_blank" rel="noopener">Rapportera pris</a></small></div>`}
 function draw(){
-  top.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===fuel));
+  topBar.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===fuel));
   if(layer)map.removeLayer(layer);
   const st=data.filter(s=>s[fuel]!=null);
   const ps=st.map(s=>s[fuel]).sort((a,b)=>a-b);
