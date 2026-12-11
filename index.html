@@ -48,7 +48,9 @@ const FUELS=[["p95","95"],["di","Diesel"],["p98","98"],["e85","E85"],["hvo","HVO
 let fuel="p95",data=[],layer;
 try{fuel=localStorage.getItem("vkb-fuel")||fuel}catch(e){}
 const map=L.map("map",{zoomControl:false,preferCanvas:true,maxBounds:[[54.5,9],[70,26]],minZoom:4}).setView([62,16],5);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap © CARTO · Priser: <a href='https://bensinpriser.nu'>bensinpriser.nu</a>"}).addTo(map);
+const E="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+L.tileLayer(E+"World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Karta © Esri, OpenStreetMap · Priser: <a href='https://bensinpriser.nu'>bensinpriser.nu</a>"}).addTo(map);
+L.tileLayer(E+"World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16}).addTo(map);
 const kr=v=>v==null?"–":v.toFixed(2).replace(".",",")+" kr";
 const unit=f=>f==="gas"?"/kg":"/l";
 const topBar=document.getElementById("top");
@@ -68,14 +70,14 @@ function draw(){
 function cheapest(){
   const b=map.getBounds(),st=data.filter(s=>s[fuel]!=null&&b.contains([s.a,s.o]));
   const el=document.getElementById("cheap");
-  if(!st.length){el.textContent=data.length?"Inga priser här. Zooma ut.":"Inga priser ännu. Kör prisroboten på GitHub.";return}
+  if(!st.length){el.textContent=data.length?"Inga priser här. Zooma ut.":"Källan skickar inga priser just nu.";return}
   const c=st.reduce((m,s)=>s[fuel]<m[fuel]?s:m);
   el.textContent=`Billigast här: ${kr(c[fuel])} · ${c.n||"Mack"}, ${c.k||c.d}`;
 }
 map.on("moveend",cheapest);
 document.getElementById("loc").onclick=()=>map.locate({setView:true,maxZoom:12});
 map.on("locationfound",e=>L.circleMarker(e.latlng,{radius:8,color:"#fff",weight:3,fillColor:"#3b8cff",fillOpacity:1}).addTo(map));
-fetch("data.json?"+Date.now()).then(r=>r.json()).then(j=>{data=j.s||[];if(j.t)document.getElementById("upd").textContent="Uppdaterad "+new Date(j.t).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});draw()}).catch(()=>{document.getElementById("cheap").textContent="Kunde inte läsa data.json."});
+fetch("data.json?"+Date.now()).then(r=>r.json()).then(j=>{data=(j.s||[]).map(s=>{FUELS.forEach(([k])=>{if(!(s[k]>5))s[k]=null});return s});if(j.t)document.getElementById("upd").textContent="Uppdaterad "+new Date(j.t).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});draw()}).catch(()=>{document.getElementById("cheap").textContent="Kunde inte läsa data.json."});
 </script>
 </body>
 </html>
