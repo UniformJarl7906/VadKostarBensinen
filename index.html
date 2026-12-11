@@ -56,21 +56,24 @@ const unit=f=>f==="gas"?"/kg":"/l";
 const topBar=document.getElementById("top");
 FUELS.forEach(([k,n])=>{const b=document.createElement("button");b.textContent=n;b.dataset.k=k;b.onclick=()=>{fuel=k;try{localStorage.setItem("vkb-fuel",k)}catch(e){}draw()};topBar.append(b)});
 function col(t){const s=[[63,214,138],[242,209,75],[255,93,93]];const i=t<.5?0:1,u=t<.5?t*2:(t-.5)*2;return"rgb("+s[i].map((c,j)=>Math.round(c+(s[i+1][j]-c)*u)).join(",")+")"}
-function popup(s){return`<div class="pp"><b>${s.n||"Mack"}</b><small>${s.d}${s.k?", "+s.k:""}</small><table>${FUELS.map(([k,n])=>s[k]==null?"":`<tr class="${k===fuel?"sel":""}"><td>${n}</td><td>${kr(s[k])}${unit(k)}</td></tr>`).join("")}</table><small><a href="${s.l||"https://bensinpriser.nu"}" target="_blank" rel="noopener">Rapportera pris</a></small></div>`}
+function popup(s){return`<div class="pp"><b>${s.n||"Mack"}</b><small>${s.d}${s.k?", "+s.k:""}</small><table>${FUELS.every(([k])=>s[k]==null)?"<tr><td>Inget pris rapporterat</td><td></td></tr>":""}${FUELS.map(([k,n])=>s[k]==null?"":`<tr class="${k===fuel?"sel":""}"><td>${n}</td><td>${kr(s[k])}${unit(k)}</td></tr>`).join("")}</table><small><a href="${s.l||"https://bensinpriser.nu"}" target="_blank" rel="noopener">Rapportera pris</a></small></div>`}
 function draw(){
   topBar.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===fuel));
   if(layer)map.removeLayer(layer);
-  const st=data.filter(s=>s[fuel]!=null);
-  const ps=st.map(s=>s[fuel]).sort((a,b)=>a-b);
-  const lo=ps[Math.floor(ps.length*.05)]||0,hi=ps[Math.floor(ps.length*.95)]||1;
-  layer=L.layerGroup(st.map(s=>L.circleMarker([s.a,s.o],{radius:6,weight:1.5,color:"#0b1a33",fillColor:col(Math.min(1,Math.max(0,(s[fuel]-lo)/((hi-lo)||1)))),fillOpacity:.95}).bindPopup(()=>popup(s)))).addTo(map);
-  document.getElementById("lo").textContent=kr(lo);document.getElementById("hi").textContent=kr(hi);
+  const ps=data.filter(s=>s[fuel]!=null).map(s=>s[fuel]).sort((a,b)=>a-b);
+  const lo=ps[Math.floor(ps.length*.05)],hi=ps[Math.floor(ps.length*.95)];
+  layer=L.layerGroup(data.map(s=>{const v=s[fuel],has=v!=null;
+    return L.circleMarker([s.a,s.o],{radius:has?6:4,weight:1.5,color:"#0b1a33",fillColor:has?col(Math.min(1,Math.max(0,(v-lo)/((hi-lo)||1)))):"#7d8fa8",fillOpacity:has?.95:.7}).bindPopup(()=>popup(s))})).addTo(map);
+  document.getElementById("lo").textContent=ps.length?kr(lo):"";document.getElementById("hi").textContent=ps.length?kr(hi):"";
+  document.getElementById("grad").style.display=ps.length?"":"none";
   cheapest();
 }
 function cheapest(){
-  const b=map.getBounds(),st=data.filter(s=>s[fuel]!=null&&b.contains([s.a,s.o]));
-  const el=document.getElementById("cheap");
-  if(!st.length){el.textContent=data.length?"Inga priser här. Zooma ut.":"Källan skickar inga priser just nu.";return}
+  const el=document.getElementById("cheap"),b=map.getBounds();
+  if(!data.length){el.textContent="Inga mackar laddade.";return}
+  if(!data.some(s=>s[fuel]!=null)){el.textContent=data.length+" mackar · inga priser från källan just nu";return}
+  const st=data.filter(s=>s[fuel]!=null&&b.contains([s.a,s.o]));
+  if(!st.length){el.textContent="Inga priser här. Zooma ut.";return}
   const c=st.reduce((m,s)=>s[fuel]<m[fuel]?s:m);
   el.textContent=`Billigast här: ${kr(c[fuel])} · ${c.n||"Mack"}, ${c.k||c.d}`;
 }
