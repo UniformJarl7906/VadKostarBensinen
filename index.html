@@ -56,7 +56,7 @@ const unit=f=>f==="gas"?"/kg":"/l";
 const topBar=document.getElementById("top");
 FUELS.forEach(([k,n])=>{const b=document.createElement("button");b.textContent=n;b.dataset.k=k;b.onclick=()=>{fuel=k;try{localStorage.setItem("vkb-fuel",k)}catch(e){}draw()};topBar.append(b)});
 function col(t){const s=[[63,214,138],[242,209,75],[255,93,93]];const i=t<.5?0:1,u=t<.5?t*2:(t-.5)*2;return"rgb("+s[i].map((c,j)=>Math.round(c+(s[i+1][j]-c)*u)).join(",")+")"}
-function popup(s){return`<div class="pp"><b>${s.n||"Mack"}</b><small>${s.d}${s.k?", "+s.k:""}</small><table>${FUELS.every(([k])=>s[k]==null)?"<tr><td>Inget pris rapporterat</td><td></td></tr>":""}${FUELS.map(([k,n])=>s[k]==null?"":`<tr class="${k===fuel?"sel":""}"><td>${n}</td><td>${kr(s[k])}${unit(k)}</td></tr>`).join("")}</table><small><a href="${s.l||"https://bensinpriser.nu"}" target="_blank" rel="noopener">Rapportera pris</a></small></div>`}
+function popup(s){return`<div class="pp"><b>${s.n||"Mack"}</b><small>${s.d}${s.k?", "+s.k:""}</small><table>${FUELS.every(([k])=>s[k]==null)?"<tr><td>Inget pris rapporterat</td><td></td></tr>":""}${FUELS.map(([k,n])=>s[k]==null?"":`<tr class="${k===fuel?"sel":""}"><td>${n}</td><td>${kr(s[k])}${unit(k)}</td></tr>`).join("")}</table>${s.kp?`<small>Kedjans listpris för företag${s.kp===true?"":" ("+s.kp+")"}. Pumppriset är ofta lägre.</small><br>`:""}<small><a href="${s.l?"https://bensinpriser.nu"+s.l:"https://bensinpriser.nu"}" target="_blank" rel="noopener">Rapportera pris</a></small></div>`}
 function draw(){
   topBar.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===fuel));
   if(layer)map.removeLayer(layer);
@@ -75,12 +75,20 @@ function cheapest(){
   const st=data.filter(s=>s[fuel]!=null&&b.contains([s.a,s.o]));
   if(!st.length){el.textContent="Inga priser här. Zooma ut.";return}
   const c=st.reduce((m,s)=>s[fuel]<m[fuel]?s:m);
-  el.textContent=`Billigast här: ${kr(c[fuel])} · ${c.n||"Mack"}, ${c.k||c.d}`;
+  el.textContent=`Billigast här: ${kr(c[fuel])}${c.kp?" (listpris)":""} · ${c.n||"Mack"}, ${c.k||c.d}`;
 }
 map.on("moveend",cheapest);
 document.getElementById("loc").onclick=()=>map.locate({setView:true,maxZoom:12});
 map.on("locationfound",e=>L.circleMarker(e.latlng,{radius:8,color:"#fff",weight:3,fillColor:"#3b8cff",fillOpacity:1}).addTo(map));
-fetch("data.json?"+Date.now()).then(r=>r.json()).then(j=>{data=(j.s||[]).map(s=>{FUELS.forEach(([k])=>{if(!(s[k]>5))s[k]=null});return s});if(j.t)document.getElementById("upd").textContent="Uppdaterad "+new Date(j.t).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});draw()}).catch(()=>{document.getElementById("cheap").textContent="Kunde inte läsa data.json."});
+const upd=t=>{if(t)document.getElementById("upd").textContent="Uppdaterad "+new Date(t).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})};
+Promise.all([fetch("data.json?"+Date.now()).then(r=>r.json()),fetch("kedjepriser.json?"+Date.now()).then(r=>r.json()).catch(()=>({kedjor:{}}))]).then(([j,kp])=>{
+  const ked=Object.entries(kp.kedjor||{});
+  data=(j.s||[]).map(s=>{FUELS.forEach(([k])=>{if(!(s[k]>5))s[k]=null});
+    if(FUELS.every(([k])=>s[k]==null)){const m=ked.find(([n])=>(s.n||"").toLowerCase().startsWith(n.toLowerCase()));
+      if(m){FUELS.forEach(([k])=>{if(m[1][k]>5)s[k]=m[1][k]});s.kp=kp.datum||true}}
+    return s});
+  upd(j.t);draw();
+}).catch(()=>{document.getElementById("cheap").textContent="Kunde inte läsa data.json."});
 </script>
 </body>
 </html>

@@ -1,0 +1,9 @@
+{
+  "datum": "2026-12-07",
+  "info": "Kedjornas företagslistpriser (kr/l). Ändra siffrorna här när kedjorna ändrar pris. Mackar med riktigt pris från bensinpriser.nu går alltid före.",
+  "kedjor": {
+    "Circle K": { "p95": 18.34, "di": 22.94 },
+    "Preem":    { "p95": 18.34, "di": 22.94 },
+    "St1":      { "p95": 18.49, "di": 23.39 }
+  }
+}
